@@ -545,6 +545,44 @@
     var(--shadow-drag);
 }
 
+/* Selection checkbox, top right; shown on hover, on selected cards and while selecting. */
+.entry-check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-fast) ease;
+}
+.entry-check svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+}
+.entry-card:hover .entry-check,
+.entry-card.selecting .entry-check,
+.entry-card.selected .entry-check,
+.entry-check:focus-visible {
+  opacity: 1;
+}
+.entry-card.selected .entry-check {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.entry-card .entry-line {
+  padding-right: 18px;
+}
+
 .entry-body {
   flex: 1;
   min-width: 0;

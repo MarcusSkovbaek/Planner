@@ -153,6 +153,35 @@ test.describe('planner', () => {
     await expect(entries).toHaveCount(count);
   });
 
+  test('selects several drafts with their checkboxes and deletes them together', async ({ page }) => {
+    await openApp(page);
+    await gotoDayWithData(page);
+    const entries = page.getByTestId('entry-card');
+    const drafts = page.locator('[data-testid="entry-card"].status-draft');
+    const total = await entries.count();
+    const draftCount = await drafts.count();
+    expect(draftCount).toBeGreaterThan(1);
+
+    // Tick two drafts: the selection bar offers to delete both.
+    await drafts.nth(0).hover();
+    await drafts.nth(0).getByTestId('entry-check').click();
+    await drafts.nth(1).hover();
+    await drafts.nth(1).getByTestId('entry-check').click();
+    const bar = page.getByTestId('selection-bar');
+    await expect(bar).toContainText('2');
+    await bar.getByRole('button', { name: /Slet/ }).click();
+    await expect(entries).toHaveCount(total - 2);
+    await page.keyboard.press('Control+z');
+    await expect(entries).toHaveCount(total);
+
+    // "Select all drafts", then the context menu deletes every selected draft.
+    await page.getByTestId('select-drafts').click();
+    await expect(page.getByTestId('selection-bar')).toContainText(String(draftCount));
+    await drafts.first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: new RegExp(`Slet valgte \\(${draftCount}\\)`) }).click();
+    await expect(entries).toHaveCount(total - draftCount);
+  });
+
   test('filters captured activity by kind', async ({ page }) => {
     await openApp(page);
     await gotoDayWithData(page);
