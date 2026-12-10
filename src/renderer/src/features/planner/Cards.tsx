@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { CalendarDays, CheckCircle2, CircleDashed, Lock } from 'lucide-react';
+import { CalendarDays, Check, CheckCircle2, CircleDashed, Lock } from 'lucide-react';
 import type { Matter, TimeEntry } from '@core/model';
 import { matterCode } from '@core/matters';
 import { formatClock } from '@core/time';
@@ -36,9 +36,24 @@ interface EntryCardProps {
   onPointerDown(event: React.PointerEvent, entry: TimeEntry, gesture: EntryGesture): void;
   onContextMenu(event: React.MouseEvent, entry: TimeEntry): void;
   onActivate(entry: TimeEntry, toggle: boolean): void;
+  /** Several entries are selected: every card shows its checkbox. */
+  selecting: boolean;
+  onToggleSelect(entry: TimeEntry): void;
 }
 
-export const EntryCard = memo(function EntryCard({ entry, matter, layout, pxPerMin, selected, active, onPointerDown, onContextMenu, onActivate }: EntryCardProps) {
+export const EntryCard = memo(function EntryCard({
+  entry,
+  matter,
+  layout,
+  pxPerMin,
+  selected,
+  active,
+  onPointerDown,
+  onContextMenu,
+  onActivate,
+  selecting,
+  onToggleSelect,
+}: EntryCardProps) {
   const { t, hoursValue, language } = useI18n();
   const top = entry.startMin * pxPerMin;
   const height = Math.max(18, (entry.endMin - entry.startMin) * pxPerMin - 2);
@@ -56,6 +71,7 @@ export const EntryCard = memo(function EntryCard({ entry, matter, layout, pxPerM
         sizeClass(height),
         selected && 'selected',
         active && 'active',
+        selecting && 'selecting',
       )}
       style={{ top, height, ...horizontal(layout) }}
       data-testid="entry-card"
@@ -74,6 +90,24 @@ export const EntryCard = memo(function EntryCard({ entry, matter, layout, pxPerM
       aria-label={`${formatClock(entry.startMin)}–${formatClock(entry.endMin)} ${matter ? matterCode(matter) : t('planner.noMatter')}`}
     >
       {!locked && <div className="resize-handle start" onPointerDown={(e) => onPointerDown(e, entry, 'resize-start')} />}
+      {/* Adds the entry to (or takes it out of) the selection without opening it, so several
+          entries can be released or deleted together. Shown on hover and while selecting. */}
+      <button
+        type="button"
+        className="entry-check"
+        role="checkbox"
+        aria-checked={selected}
+        aria-label={selected ? t('planner.deselectEntry') : t('planner.selectEntry')}
+        title={selected ? t('planner.deselectEntry') : t('planner.selectEntry')}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleSelect(entry);
+        }}
+        data-testid="entry-check"
+      >
+        {selected && <Check />}
+      </button>
       <div className="entry-body">
         <div className="entry-line">
           <span className="entry-time tabular">

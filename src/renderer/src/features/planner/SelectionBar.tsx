@@ -58,6 +58,7 @@ export function SelectionBar({ data }: { data: PlannerData }) {
         </Button>
         <Button size="sm" variant="danger" icon={<Trash2 />} disabled={!drafts.length} onClick={() => void deleteEntries(drafts.map((e) => e.id))}>
           {t('common.delete')}
+          <span className="btn-count tabular">{drafts.length}</span>
         </Button>
         <IconButton size="sm" label={t('planner.clearSelection')} shortcut="Esc" icon={<X />} onClick={clearSelection} />
       </div>

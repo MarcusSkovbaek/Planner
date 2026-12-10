@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Briefcase, CalendarDays, CalendarPlus, Copy, EyeOff, Layers, Lock, LockOpen, MousePointerClick, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Briefcase, CalendarDays, CalendarPlus, Copy, EyeOff, Layers, ListChecks, Lock, LockOpen, MousePointerClick, Pencil, Plus, Trash2 } from 'lucide-react';
 import { blockMinutes } from '@core/activity/aggregate';
 import { appDisplayName } from '@core/activity/apps';
 import { layoutColumns } from '@core/layout';
@@ -16,7 +16,7 @@ import { cx } from '@/lib/cx';
 import { timeOfDay } from '@/lib/format';
 import { computePosition } from '@/lib/position';
 import { EmptyState } from '@/components/ui/controls';
-import { Button } from '@/components/ui/Button';
+import { Button, IconButton } from '@/components/ui/Button';
 import { KindIcon } from '@/components/shell/KindIcon';
 import { CapturedCard, EntryCard, MeetingCard, meetingPlace, type EntryGesture } from './Cards';
 import { CapturedFilter } from './CapturedFilter';
@@ -136,7 +136,7 @@ export function Board({ data, active }: { data: PlannerData; active: boolean }) 
       if (event.button !== 0) return;
       event.stopPropagation();
       const locked = entry.status === 'released';
-      const toggle = event.ctrlKey || event.metaKey;
+      const toggle = event.ctrlKey || event.metaKey || event.shiftKey;
       const grab = minuteAt(event.clientY) - entry.startMin;
       const length = entry.endMin - entry.startMin;
       let next = { startMin: entry.startMin, endMin: entry.endMin };
@@ -202,7 +202,26 @@ export function Board({ data, active }: { data: PlannerData; active: boolean }) 
   const onEntryContextMenu = useCallback(
     (event: React.MouseEvent, entry: TimeEntry) => {
       const locked = entry.status === 'released';
-      if (!usePlanner.getState().selectedEntryIds.includes(entry.id)) selectEntry(entry.id);
+      const state = usePlanner.getState();
+      if (!state.selectedEntryIds.includes(entry.id)) selectEntry(entry.id);
+      // Right-clicking one of several selected entries acts on all of them.
+      const group = state.selectedEntryIds.includes(entry.id) && state.selectedEntryIds.length > 1 ? state.selectedEntryIds : null;
+      if (group) {
+        const drafts = state.entries.filter((e) => group.includes(e.id) && e.status === 'draft').map((e) => e.id);
+        openContextMenu(event, [
+          { label: t('planner.releaseSelected', { n: drafts.length }), icon: <Lock />, shortcut: 'Ctrl+Enter', disabled: !drafts.length, onSelect: () => void setStatus(drafts, 'released') },
+          { type: 'separator' },
+          {
+            label: t('planner.deleteSelected', { n: drafts.length }),
+            icon: <Trash2 />,
+            shortcut: 'Del',
+            danger: true,
+            disabled: !drafts.length,
+            onSelect: () => void deleteEntries(drafts),
+          },
+        ]);
+        return;
+      }
       openContextMenu(event, [
         { label: t('common.edit'), icon: <Pencil />, onSelect: () => openEditor(entry.id) },
         { label: t('planner.duplicate'), icon: <Copy />, shortcut: 'Ctrl+D', onSelect: () => void duplicateEntry(entry.id) },
@@ -327,6 +346,8 @@ export function Board({ data, active }: { data: PlannerData; active: boolean }) 
   );
 
   const onEntryActivate = useCallback((entry: TimeEntry, toggle: boolean) => selectEntry(entry.id, toggle ? 'toggle' : 'replace'), [selectEntry]);
+  const onEntryToggleSelect = useCallback((entry: TimeEntry) => selectEntry(entry.id, 'toggle'), [selectEntry]);
+  const dayDraftIds = data.dayEntries.filter((e) => e.status === 'draft').map((e) => e.id);
   const onBlockActivate = useCallback((block: BlockView, toggle: boolean) => selectBlocks([block.id], toggle ? 'toggle' : 'replace'), [selectBlocks]);
 
   const onBlockHover = useCallback((block: BlockView | null, element?: HTMLElement) => {
@@ -376,6 +397,15 @@ export function Board({ data, active }: { data: PlannerData; active: boolean }) 
             <span className="board-head-total tabular" data-testid="entries-total">
               {hours(data.summary.totalMin)}
             </span>
+            <div className="board-head-spacer" />
+            <IconButton
+              size="sm"
+              label={t('planner.selectDrafts')}
+              icon={<ListChecks />}
+              disabled={!dayDraftIds.length}
+              onClick={() => usePlanner.setState({ selectedEntryIds: dayDraftIds, selectedBlockIds: [], editingId: dayDraftIds.length === 1 ? dayDraftIds[0]! : null })}
+              data-testid="select-drafts"
+            />
           </div>
           <div className="board-head captured-head">
             <ColumnResizer
@@ -425,6 +455,8 @@ export function Board({ data, active }: { data: PlannerData; active: boolean }) 
                 onPointerDown={onEntryPointerDown}
                 onContextMenu={onEntryContextMenu}
                 onActivate={onEntryActivate}
+                selecting={selectedEntryIds.length > 1}
+                onToggleSelect={onEntryToggleSelect}
               />
             ))}
             {createPreview && (
